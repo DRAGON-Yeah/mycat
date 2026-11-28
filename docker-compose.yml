@@ -41,3 +41,30 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  mongodb:
+    image: mongo:7
+    container_name: mycat-mongo
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: navicat
+      MONGO_INITDB_ROOT_PASSWORD: navicat
+    ports:
+      - "27018:27017"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "--username",
+          "navicat",
+          "--password",
+          "navicat",
+          "--authenticationDatabase",
+          "admin",
+          "--eval",
+          "db.adminCommand('ping')",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20

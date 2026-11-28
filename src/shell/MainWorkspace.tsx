@@ -6,8 +6,10 @@ import {
 } from "react";
 import { AutomationPane } from "../features/automation/AutomationPane";
 import { BiPane } from "../features/bi/BiPane";
+import { isMongoEngine } from "../features/connections/types";
 import { DataGrid } from "../features/data-grid/DataGrid";
 import { ModelPane } from "../features/model/ModelPane";
+import { MongoWorkspace } from "../features/mongo/MongoWorkspace";
 import { ObjectListGrid } from "../features/object-list/ObjectListGrid";
 import { PlaceholderPane } from "../features/placeholders/PlaceholderPane";
 import { ConsolePanel } from "../features/query/Console";
@@ -63,10 +65,13 @@ export function MainWorkspace() {
   const setCenterMode = useWorkspaceStore((s) => s.setCenterMode);
   const openConsole = useWorkspaceStore((s) => s.openConsole);
   const openRedis = useWorkspaceStore((s) => s.openRedis);
+  const openMongo = useWorkspaceStore((s) => s.openMongo);
   const selectedDatabase = useWorkspaceStore((s) => s.selectedDatabase);
   const activeConnection = useWorkspaceStore((s) => s.activeConnection);
   const isRedisConn =
     String(activeConnection?.engine ?? "").toLowerCase() === "redis";
+  const isMongoConn = isMongoEngine(activeConnection?.engine);
+  const isNoSqlConn = isRedisConn || isMongoConn;
   const openQuery = useWorkspaceStore((s) => s.openQuery);
   const closeTabsByIds = useWorkspaceStore((s) => s.closeTabsByIds);
   const setToolbarAction = useWorkspaceStore((s) => s.setToolbarAction);
@@ -213,6 +218,12 @@ export function MainWorkspace() {
       window.alert("Redis 连接请使用 Redis 工作台执行命令。");
       return;
     }
+    if (isMongoConn) {
+      window.alert(
+        "MongoDB 连接请使用 MongoDB 工作台（文档浏览与 JSON 命令），不支持 SQL。",
+      );
+      return;
+    }
     openQuery({
       connection: activeConnection,
       database: selectedDatabase || undefined,
@@ -237,7 +248,7 @@ export function MainWorkspace() {
             </span>
           </button>
 
-          {!isRedisConn && (
+          {!isNoSqlConn && (
             <button
               type="button"
               role="tab"
@@ -258,6 +269,18 @@ export function MainWorkspace() {
               onClick={() => openRedis()}
             >
               <span className="ws-tab-label">Redis</span>
+            </button>
+          )}
+
+          {isMongoConn && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={centerMode === "mongo"}
+              className={`ws-tab ws-tab-system ${centerMode === "mongo" ? "is-active" : ""}`}
+              onClick={() => openMongo()}
+            >
+              <span className="ws-tab-label">MongoDB</span>
             </button>
           )}
 
@@ -440,7 +463,7 @@ export function MainWorkspace() {
           })}
         </div>
 
-        {!isRedisConn && (
+        {!isNoSqlConn && (
           <button
             type="button"
             className="ws-tab-add"
@@ -466,8 +489,16 @@ export function MainWorkspace() {
           <QueryEditor />
         ) : centerMode === "redis" ? (
           <RedisWorkspace />
+        ) : centerMode === "mongo" ? (
+          <MongoWorkspace />
         ) : centerMode === "console" ? (
-          isRedisConn ? <RedisWorkspace /> : <ConsolePanel />
+          isRedisConn ? (
+            <RedisWorkspace />
+          ) : isMongoConn ? (
+            <MongoWorkspace />
+          ) : (
+            <ConsolePanel />
+          )
         ) : centerMode === "table-designer" && activeDesigner ? (
           activeDesigner.kind === "event" ? (
             <EventDesigner tab={activeDesigner} />

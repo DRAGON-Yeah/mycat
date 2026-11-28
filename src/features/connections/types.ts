@@ -1,4 +1,24 @@
-export type EngineType = "mysql" | "postgres" | "sqlite" | "redis";
+export type EngineType =
+  | "mysql"
+  | "postgres"
+  | "sqlite"
+  | "redis"
+  | "mongodb";
+
+/** MongoDB 使用文档/JSON 命令语法，与 SQL 引擎完全分开。 */
+export function isMongoEngine(engine: string | null | undefined): boolean {
+  const value = String(engine ?? "").toLowerCase();
+  return value === "mongodb" || value === "mongo";
+}
+
+export function isRedisEngine(engine: string | null | undefined): boolean {
+  return String(engine ?? "").toLowerCase() === "redis";
+}
+
+/** Redis / MongoDB：无 SQL 表结构，使用各自的工作台。 */
+export function isNoSqlEngine(engine: string | null | undefined): boolean {
+  return isRedisEngine(engine) || isMongoEngine(engine);
+}
 
 export type ConnectionDto = {
   id: string;

@@ -17,12 +17,14 @@ import { duplicateConnectionSeed } from "../connections/connectionHelpers";
 import { ConnectionForm } from "../connections/ConnectionForm";
 import { ImportConnectionsDialog } from "../connections/ImportConnectionsDialog";
 import type { ConnectionDto, UpsertConnectionInput } from "../connections/types";
+import { isMongoEngine } from "../connections/types";
 import {
   closeConnection,
   executeSql,
   listDatabases,
   openConnection,
 } from "../connections/sessionApi";
+import { mongoListDatabases } from "../mongo/mongoApi";
 import { redisListDatabases } from "../redis/redisApi";
 import {
   useWorkspaceStore,
@@ -259,6 +261,7 @@ export function ConnectionTree() {
   const openEventDesigner = useWorkspaceStore((s) => s.openEventDesigner);
   const openQuery = useWorkspaceStore((s) => s.openQuery);
   const openRedis = useWorkspaceStore((s) => s.openRedis);
+  const openMongo = useWorkspaceStore((s) => s.openMongo);
   const activeConnection = useWorkspaceStore((s) => s.activeConnection);
   const activeQueryId = useWorkspaceStore((s) => s.activeQueryId);
   const queryTabs = useWorkspaceStore((s) => s.queryTabs);
@@ -471,6 +474,9 @@ export function ConnectionTree() {
     if (String(node.conn.engine).toLowerCase() === "redis") {
       return redisListDatabases(node.conn.id);
     }
+    if (isMongoEngine(node.conn.engine)) {
+      return mongoListDatabases(node.conn.id);
+    }
     return listDatabases(node.conn.id);
   }
 
@@ -510,6 +516,13 @@ export function ConnectionTree() {
         ),
       );
       openConn(node.conn);
+      if (isMongoEngine(node.conn.engine)) {
+        // MongoDB 没有 SQL 对象列表，展开连接后直接进入文档工作台。
+        openMongo({
+          connection: node.conn,
+          database: node.conn.database?.trim() || null,
+        });
+      }
     } catch (err) {
       setNodes((prev) =>
         prev.map((n) =>
@@ -540,7 +553,9 @@ export function ConnectionTree() {
           ? [node.conn.host || "main"]
           : String(node.conn.engine).toLowerCase() === "redis"
             ? await redisListDatabases(node.conn.id)
-            : await listDatabases(node.conn.id);
+            : isMongoEngine(node.conn.engine)
+              ? await mongoListDatabases(node.conn.id)
+              : await listDatabases(node.conn.id);
       setNodes((prev) =>
         prev.map((n) =>
           n.conn.id === connId
@@ -898,6 +913,10 @@ export function ConnectionTree() {
         openRedis({ connection: node.conn, database: db });
         return;
       }
+      if (isMongoEngine(node.conn.engine)) {
+        openMongo({ connection: node.conn, database: db });
+        return;
+      }
       selectDatabase(db);
       selectObjectFolder(db, "tables");
     } catch (err) {
@@ -1052,6 +1071,8 @@ export function ConnectionTree() {
                       selectedDatabase === db;
                     const eng = String(n.conn.engine).toLowerCase();
                     const isRedis = eng === "redis";
+                    const isMongo = isMongoEngine(eng);
+                    const isKeyValue = isRedis || isMongo;
                     return (
                       <li key={db}>
                         <div
@@ -1059,7 +1080,7 @@ export function ConnectionTree() {
                           onContextMenu={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            if (isRedis) return;
+                            if (isKeyValue) return;
                             openConn(n.conn);
                             selectDatabase(db);
                             setDbMenu({
@@ -1070,7 +1091,7 @@ export function ConnectionTree() {
                             });
                           }}
                         >
-                          {isRedis ? (
+                          {isKeyValue ? (
                             <span className="tree-twist" aria-hidden />
                           ) : (
                             <button
@@ -1105,7 +1126,7 @@ export function ConnectionTree() {
                             </span>
                           </button>
                         </div>
-                        {dbOpen && !isRedis && (
+                        {dbOpen && !isKeyValue && (
                           <ul className="tree-children">
                             {FOLDERS.map((folder) => {
                               // MySQL Event Scheduler only.

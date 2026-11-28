@@ -62,3 +62,5 @@ npm run build
 ```
 
 自动化覆盖：三引擎直连、Dump SQL、SSH 不可达主机错误前缀、CSV/UI 构建。SSH 成功路径依赖真实 sshd，见上方用例 6。
+
+Redis 与 MongoDB 使用独立工作台，烟测清单分别见 [redis-smoke.md](./redis-smoke.md) 与 [mongodb-smoke.md](./mongodb-smoke.md)。

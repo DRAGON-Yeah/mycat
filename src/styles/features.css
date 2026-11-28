@@ -1787,3 +1787,506 @@
   opacity: 0.45;
   cursor: default;
 }
+
+/* ---------- MongoDB 工作台 ---------- */
+
+.mongo-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.mongo-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.mongo-db-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mongo-db-select select {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.mongo-toolbar button,
+.mongo-filterbar button,
+.mongo-pager button,
+.mongo-row-actions button,
+.mongo-console-head button,
+.mongo-editor-head button,
+.mongo-editor-actions button,
+.mongo-console-input button {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mongo-toolbar button:hover,
+.mongo-filterbar button:hover,
+.mongo-pager button:hover,
+.mongo-row-actions button:hover,
+.mongo-console-head button:hover,
+.mongo-editor-head button:hover,
+.mongo-editor-actions button:hover,
+.mongo-console-input button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.mongo-toolbar button:disabled,
+.mongo-filterbar button:disabled,
+.mongo-pager button:disabled,
+.mongo-row-actions button:disabled,
+.mongo-console-head button:disabled,
+.mongo-editor-head button:disabled,
+.mongo-editor-actions button:disabled,
+.mongo-console-input button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.mongo-toolbar button.mongo-danger,
+.mongo-row-actions button.mongo-danger,
+.mongo-editor-actions button.mongo-danger {
+  color: #c6302b;
+}
+
+.mongo-toolbar button.mongo-danger:hover,
+.mongo-row-actions button.mongo-danger:hover,
+.mongo-editor-actions button.mongo-danger:hover {
+  border-color: #c6302b;
+  color: #c6302b;
+}
+
+.mongo-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mongo-error {
+  margin: 8px 12px 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, #c6302b 35%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, #c6302b 8%, transparent);
+  color: #c6302b;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.mongo-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 1px;
+  background: var(--border);
+}
+
+.mongo-collections {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.mongo-collections-head {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mongo-collection-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.mongo-collection-row {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.mongo-collection-row:hover {
+  background: var(--accent-soft);
+}
+
+.mongo-collection-row.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.mongo-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.mongo-filterbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.mongo-filter-field {
+  flex: 1 1 220px;
+  min-width: 140px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mongo-filter-field input {
+  flex: 1;
+  min-width: 100px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.mongo-sort-field {
+  flex: 0 1 170px;
+}
+
+.mongo-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mongo-page-size select {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.mongo-content {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mongo-content.has-editor {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
+  gap: 1px;
+  background: var(--border);
+}
+
+.mongo-docs {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.mongo-doc-table {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mongo-doc-row {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.mongo-doc-head {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.mongo-doc-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.mongo-doc-rows .mongo-doc-row {
+  border-bottom: 1px solid var(--border-soft);
+  cursor: pointer;
+}
+
+.mongo-doc-rows .mongo-doc-row:hover {
+  background: var(--accent-soft);
+}
+
+.mongo-doc-rows .mongo-doc-row.is-active {
+  background: var(--accent-soft);
+}
+
+.mongo-cell,
+.mongo-cell-id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mongo-cell-id {
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.mongo-row-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mongo-row-actions button {
+  height: 22px;
+  padding: 0 8px;
+}
+
+.mongo-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mongo-empty {
+  padding: 18px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.mongo-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.mongo-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.mongo-editor-text {
+  flex: 1;
+  min-height: 120px;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  resize: none;
+  padding: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.mongo-editor-error {
+  margin: 0 10px 6px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, #c6302b 35%, var(--border));
+  border-radius: 5px;
+  background: color-mix(in srgb, #c6302b 8%, transparent);
+  color: #c6302b;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.mongo-editor-actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.mongo-console {
+  height: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.mongo-console-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--bg-elevated);
+  font-size: 12px;
+}
+
+.mongo-console-title {
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.mongo-console-hint {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mongo-console-output {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.mongo-console-empty {
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+
+.mongo-console-entry {
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--border-soft);
+}
+
+.mongo-console-cmd {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.mongo-console-cmd code {
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.mongo-prompt {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.mongo-console-time {
+  margin-left: auto;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.mongo-console-reply {
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mongo-console-reply.is-error {
+  color: #c6302b;
+  background: color-mix(in srgb, #c6302b 8%, transparent);
+}
+
+.mongo-console-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.mongo-console-input input {
+  flex: 1;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.mongo-console-input button {
+  white-space: nowrap;
+}

@@ -1,3 +1,4 @@
+pub mod mongo_adapter;
 pub mod mysql_adapter;
 pub mod postgres_adapter;
 pub mod redis_adapter;

@@ -1,3 +1,4 @@
+import mongodbLogo from "../../assets/engines/mongodb.svg";
 import mysqlLogo from "../../assets/engines/mysql.svg";
 import postgresLogo from "../../assets/engines/postgresql.svg";
 import redisLogo from "../../assets/engines/redis.svg";
@@ -78,6 +79,20 @@ export function IconEngineRedis({
   );
 }
 
+export function IconEngineMongo({
+  active = false,
+  large = false,
+}: EngineIconProps) {
+  return (
+    <EngineBadge
+      active={active}
+      large={large}
+      src={mongodbLogo}
+      alt="MongoDB"
+    />
+  );
+}
+
 export function IconEngine({
   engine,
   active = false,
@@ -96,6 +111,9 @@ export function IconEngine({
   }
   if (e === "redis") {
     return <IconEngineRedis active={active} large={large} />;
+  }
+  if (e === "mongodb" || e === "mongo") {
+    return <IconEngineMongo active={active} large={large} />;
   }
   return <IconEngineMysql active={active} large={large} />;
 }

@@ -120,6 +120,7 @@ export type CenterMode =
   | "query"
   | "console"
   | "redis"
+  | "mongo"
   | "placeholder"
   | "automation"
   | "model"
@@ -194,6 +195,12 @@ type WorkspaceState = {
   openRedis: (opts?: {
     connection?: ConnectionDto;
     database?: string | null;
+  }) => void;
+  /** Open the MongoDB workspace for a connection/database. */
+  openMongo: (opts?: {
+    connection?: ConnectionDto;
+    database?: string | null;
+    collection?: string | null;
   }) => void;
   setToolbarAction: (action: ToolbarAction, placeholder?: string | null) => void;
   setObjectListFilter: (filter: string, focus?: boolean) => void;
@@ -496,6 +503,32 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       selectedFolder: null,
       selectionKind: "database",
       centerMode: "redis",
+      toolbarAction: "connection",
+      placeholderFeature: null,
+      activeTabId: null,
+      activeQueryId: null,
+      activeDesignerId: null,
+    });
+  },
+  openMongo: (opts) => {
+    const conn = opts?.connection ?? get().activeConnection;
+    if (!conn) return;
+    const database =
+      opts && "database" in opts
+        ? opts.database?.trim() || null
+        : get().selectedDatabase || conn.database?.trim() || null;
+    const collection =
+      opts && "collection" in opts
+        ? opts.collection?.trim() || null
+        : get().selectedTable;
+    set({
+      activeConnectionId: conn.id,
+      activeConnection: conn,
+      selectedDatabase: database,
+      selectedTable: collection,
+      selectedFolder: null,
+      selectionKind: collection ? "table" : database ? "database" : "connection",
+      centerMode: "mongo",
       toolbarAction: "connection",
       placeholderFeature: null,
       activeTabId: null,
@@ -1317,6 +1350,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const keepPane =
       state.centerMode === "console" ||
       state.centerMode === "redis" ||
+      state.centerMode === "mongo" ||
       state.centerMode === "objectList" ||
       state.centerMode === "welcome" ||
       state.centerMode === "placeholder" ||

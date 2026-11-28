@@ -51,7 +51,7 @@ fn validate(input: &UpsertConnectionInput) -> AppResult<()> {
         return Err(AppError::Validation("显示名不能为空".into()));
     }
     match input.engine.as_str() {
-        "mysql" | "postgres" | "sqlite" | "redis" => {}
+        "mysql" | "postgres" | "sqlite" | "redis" | "mongodb" | "mongo" => {}
         other => {
             return Err(AppError::Validation(format!("不支持的引擎: {other}")));
         }
@@ -369,6 +369,17 @@ mod tests {
         assert!(err.contains("DB 编号"));
 
         input.database = Some("abc".into());
+        assert!(validate(&input).is_err());
+    }
+
+    #[test]
+    fn mongodb_engine_is_allowed() {
+        let mut input = sample("mongo", 27017);
+        input.engine = "mongodb".into();
+        input.database = Some("app".into());
+        assert!(validate(&input).is_ok());
+
+        input.port = Some(0);
         assert!(validate(&input).is_err());
     }
 

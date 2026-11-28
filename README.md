@@ -1,6 +1,6 @@
 # Mycat
 
-跨平台桌面端多数据库管理工具（Phase 0 MVP + Redis Phase 1 MVP）。技术栈：**Tauri 2 + React + TypeScript + Rust**。
+跨平台桌面端多数据库管理工具（Phase 0 MVP + Redis / MongoDB Phase 1 MVP）。技术栈：**Tauri 2 + React + TypeScript + Rust**。
 
 对标能力与分期见 [navicat-prd.md](./navicat-prd.md)；本迭代执行计划见 [.codebuddy/plans/phase0-desktop-mvp/](./.codebuddy/plans/phase0-desktop-mvp/)。
 
@@ -13,7 +13,7 @@
 | Rust | stable（`rustup` 安装） |
 | 系统 | macOS：Xcode Command Line Tools / Xcode；Windows：MSVC Build Tools；Linux：见 [Tauri 文档](https://v2.tauri.app/start/prerequisites/) |
 
-可选：Docker（用于本地 MySQL / PostgreSQL 验证）：
+可选：Docker（用于本地 MySQL / PostgreSQL / Redis / MongoDB 验证）：
 
 ```bash
 docker compose up -d
@@ -24,6 +24,7 @@ docker compose up -d
 | MySQL | **3307**（避免与本机 3306 冲突） | `navicat` / `navicat`，库 `demo` |
 | PostgreSQL | 5432 | `navicat` / `navicat`，库 `demo` |
 | Redis | **6380**（避免与本机 6379 冲突） | 密码 `navicat`，DB `0`–`15` |
+| MongoDB | **27018**（避免与本机 27017 冲突） | `navicat` / `navicat`（认证库 `admin`） |
 
 ## 快速开始
 
@@ -166,7 +167,7 @@ cd src-tauri && cargo test --lib   # Rust 单元测试
 npm run build                      # 类型检查 + 前端构建
 ```
 
-再按 [docs/phase0-smoke.md](./docs/phase0-smoke.md) 对打包后的应用做一次手工烟测（连接 MySQL / PostgreSQL / SQLite、CSV 导入导出、Dump SQL）。
+再按 [docs/phase0-smoke.md](./docs/phase0-smoke.md)、[docs/redis-smoke.md](./docs/redis-smoke.md)、[docs/mongodb-smoke.md](./docs/mongodb-smoke.md) 对打包后的应用做一次手工烟测（SQL 连接、CSV 导入导出、Dump SQL、Redis 键空间、MongoDB 文档与命令控制台）。
 
 ### 常见问题
 
@@ -201,3 +202,25 @@ npm run build
 ```
 
 > 本迭代不含 Cluster / Sentinel / Pub/Sub / 备份恢复，详见 `.codebuddy/plans/redis-support/tasks.md` 的 Backlog。
+
+## MongoDB（Phase 1 MVP）
+
+MongoDB 与 SQL 引擎、Redis 完全分开：连接（密码 / SSL / SSH Tunnel）、库与集合浏览、文档分页查询（JSON 筛选 / 排序）、文档插入 / 编辑 / 删除，以及 **MongoDB 原生命令控制台**（JSON 命令语法，不是 SQL）。
+
+- 默认端口 `27017`；`数据库` 字段只作为默认库，**认证库固定为 `admin`**（与 Navicat / Atlas 默认一致），不会再因默认库不同导致 SCRAM 认证失败。
+- 命令示例：`{ "find": "users", "filter": { "age": { "$gt": 18 } }, "limit": 20 }`、`{ "count": "users" }`、`show dbs`、`show collections`。
+- SQL 控制台、查询页签、表/视图设计器对 MongoDB 连接不可用（界面会隐藏并给出提示）。
+
+端到端手工烟测见 [docs/mongodb-smoke.md](./docs/mongodb-smoke.md)。自动化回归：
+
+```bash
+docker compose up -d mongodb
+cd src-tauri
+MYCAT_MONGO_TEST=1 MYCAT_MONGO_PORT=27018 \
+  MYCAT_MONGO_USER=navicat MYCAT_MONGO_PASSWORD=navicat \
+  cargo test --lib mongo_
+cargo test --lib
+cd .. && npm run build
+```
+
+> 暂不含 GridFS / 聚合管道可视化 / 副本集与分片管理。

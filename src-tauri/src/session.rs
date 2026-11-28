@@ -1,3 +1,4 @@
+use crate::adapters::mongo_adapter::MongoSession;
 use crate::adapters::redis_adapter::RedisSession;
 use crate::adapters::{connect, ConnectOpts, DriverSession};
 use crate::error::{AppError, AppResult};
@@ -11,6 +12,7 @@ use std::sync::{Arc, Mutex};
 enum SessionKind {
     Sql(Box<dyn DriverSession>),
     Redis(RedisSession),
+    Mongo(MongoSession),
 }
 
 struct LiveSession {
@@ -52,6 +54,12 @@ impl SessionPool {
             session.ping()?;
             return Ok(());
         }
+        if is_mongo_engine(&resolved.engine) {
+            // mongodb 的 sync API 内部使用 tokio block_on，不能跑在 Tauri 的异步线程上，
+            // 因此放到独立的 scoped 线程执行。
+            run_mongo_blocking(|| MongoSession::connect(&resolved))?;
+            return Ok(());
+        }
         let _session = connect(&resolved)?;
         Ok(())
     }
@@ -68,6 +76,8 @@ impl SessionPool {
         let engine = resolved.engine.clone();
         let kind = if engine == "redis" {
             SessionKind::Redis(RedisSession::connect(&resolved)?)
+        } else if is_mongo_engine(&engine) {
+            SessionKind::Mongo(run_mongo_blocking(|| MongoSession::connect(&resolved))?)
         } else {
             SessionKind::Sql(connect(&resolved)?)
         };
@@ -127,6 +137,9 @@ impl SessionPool {
         if engine == "redis" {
             self.with_redis(connection_id, |session| session.ping())
                 .is_ok()
+        } else if is_mongo_engine(&engine) {
+            self.with_mongo(connection_id, |session| session.ping())
+                .is_ok()
         } else {
             self.with_session(connection_id, |session| session.ping())
                 .is_ok()
@@ -182,6 +195,9 @@ impl SessionPool {
             SessionKind::Redis(_) => Err(AppError::Message(
                 "该连接不是 SQL 引擎，请使用 Redis 工作台".into(),
             )),
+            SessionKind::Mongo(_) => Err(AppError::Message(
+                "该连接不是 SQL 引擎，请使用 MongoDB 工作台".into(),
+            )),
         }
     }
 
@@ -207,18 +223,47 @@ impl SessionPool {
         match &live.kind {
             SessionKind::Redis(session) => f(session),
             SessionKind::Sql(_) => Err(AppError::Message("该连接不是 Redis 引擎".into())),
+            SessionKind::Mongo(_) => Err(AppError::Message("该连接不是 Redis 引擎".into())),
         }
+    }
+
+    /// Run a closure against a MongoDB session. SQL/Redis connections return a clear error.
+    pub fn with_mongo<R: Send>(
+        &self,
+        connection_id: &str,
+        f: impl FnOnce(&MongoSession) -> AppResult<R> + Send,
+    ) -> AppResult<R> {
+        let handle = {
+            let guard = self
+                .sessions
+                .lock()
+                .map_err(|_| AppError::Message("session lock".into()))?;
+            guard
+                .get(connection_id)
+                .cloned()
+                .ok_or_else(|| AppError::Message("连接未打开".into()))?
+        };
+        let live = handle
+            .lock()
+            .map_err(|_| AppError::Message("session busy".into()))?;
+        let session = match &live.kind {
+            SessionKind::Mongo(session) => session,
+            SessionKind::Sql(_) | SessionKind::Redis(_) => {
+                return Err(AppError::Message("该连接不是 MongoDB 引擎".into()));
+            }
+        };
+        run_mongo_blocking(move || f(session))
     }
 
     /// Capture backend pid before a long-running execute (call while session is idle).
     pub fn begin_query(&self, connection_id: &str) -> AppResult<()> {
-        let is_redis = self
+        let engine = self
             .open_opts
             .lock()
             .ok()
-            .and_then(|map| map.get(connection_id).map(|opts| opts.engine == "redis"))
-            .unwrap_or(false);
-        if is_redis {
+            .and_then(|map| map.get(connection_id).map(|opts| opts.engine.clone()))
+            .unwrap_or_default();
+        if engine == "redis" || is_mongo_engine(&engine) {
             let mut pids = self
                 .active_pids
                 .lock()
@@ -278,14 +323,17 @@ impl SessionPool {
             }
         }
 
-        let is_redis = self
+        let engine = self
             .cancel_opts
             .lock()
             .ok()
-            .and_then(|map| map.get(connection_id).map(|opts| opts.engine == "redis"))
-            .unwrap_or(false);
-        if is_redis {
+            .and_then(|map| map.get(connection_id).map(|opts| opts.engine.clone()))
+            .unwrap_or_default();
+        if engine == "redis" {
             return Err(AppError::Message("Redis 命令不支持取消".into()));
+        }
+        if is_mongo_engine(&engine) {
+            return Err(AppError::Message("MongoDB 操作不支持取消".into()));
         }
 
         let pid = {
@@ -373,12 +421,29 @@ fn resolve_with_tunnel(mut opts: ConnectOpts) -> AppResult<(ConnectOpts, Option<
     Ok((opts, Some(tunnel)))
 }
 
+/// MongoDB 的同步驱动内部会调用 tokio `block_on`；如果直接跑在 Tauri 的异步命令线程里
+/// 会触发 "Cannot start a runtime from within a runtime"。在独立线程执行即可。
+fn run_mongo_blocking<R: Send>(task: impl FnOnce() -> AppResult<R> + Send) -> AppResult<R> {
+    std::thread::scope(|scope| {
+        scope
+            .spawn(task)
+            .join()
+            .map_err(|_| AppError::Message("MongoDB 工作线程异常退出".into()))?
+    })
+}
+
 fn default_remote_port(engine: &str) -> i64 {
     match engine {
         "postgres" => 5432,
         "redis" => 6379,
+        "mongodb" | "mongo" => 27017,
         _ => 3306,
     }
+}
+
+/// MongoDB 在连接池里与 SQL / Redis 完全分开；`mongo` 作为简写兼容导入的连接。
+pub fn is_mongo_engine(engine: &str) -> bool {
+    matches!(engine.trim().to_ascii_lowercase().as_str(), "mongodb" | "mongo")
 }
 
 pub fn opts_from_connection(db: &MetaDb, connection_id: &str) -> AppResult<ConnectOpts> {
@@ -414,12 +479,54 @@ pub fn opts_from_connection(db: &MetaDb, connection_id: &str) -> AppResult<Conne
 
 #[cfg(test)]
 mod tests {
-    use super::default_remote_port;
+    use super::{default_remote_port, is_mongo_engine, run_mongo_blocking};
+    use crate::adapters::mongo_adapter::MongoSession;
+    use crate::adapters::ConnectOpts;
 
     #[test]
     fn redis_tunnel_default_port() {
         assert_eq!(default_remote_port("redis"), 6379);
         assert_eq!(default_remote_port("postgres"), 5432);
         assert_eq!(default_remote_port("mysql"), 3306);
+        assert_eq!(default_remote_port("mongodb"), 27017);
+    }
+
+    #[test]
+    fn mongo_engine_alias() {
+        assert!(is_mongo_engine("mongodb"));
+        assert!(is_mongo_engine(" Mongo "));
+        assert!(!is_mongo_engine("mysql"));
+        assert!(!is_mongo_engine("redis"));
+    }
+
+    /// Tauri 的 async 命令跑在 tokio 线程上；确认 MongoDB 同步驱动在独立线程里
+    /// 只会返回连接错误，而不是因嵌套 block_on 触发 panic。
+    #[test]
+    fn mongo_connect_from_async_runtime_returns_error_not_panic() {
+        let opts = ConnectOpts {
+            engine: "mongodb".into(),
+            host: Some("127.0.0.1".into()),
+            port: Some(1),
+            database: None,
+            user: None,
+            password: None,
+            ssl_mode: Some("disable".into()),
+            ssl_trust: Some(false),
+            ssh_enabled: None,
+            ssh_host: None,
+            ssh_port: None,
+            ssh_user: None,
+            ssh_password: None,
+        };
+        let message = tauri::async_runtime::block_on(async {
+            run_mongo_blocking(|| MongoSession::connect(&opts).map(|_| ()))
+        })
+        .unwrap_err()
+        .to_string();
+        assert_ne!(
+            message, "MongoDB 工作线程异常退出",
+            "sync driver panicked inside the worker thread"
+        );
+        assert!(message.contains("MongoDB"), "unexpected error: {message}");
     }
 }

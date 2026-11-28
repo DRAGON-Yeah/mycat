@@ -11,6 +11,7 @@ import {
 } from "../connections/connectionProfiles";
 import { upsertConnection } from "../connections/api";
 import type { ConnectionDto } from "../connections/types";
+import { isMongoEngine, isNoSqlEngine } from "../connections/types";
 import { downloadTextFile, isSaveCancelled } from "../import-export/csv";
 import { useWorkspaceStore } from "../../stores/workspaceStore";
 
@@ -64,7 +65,10 @@ export function ConnectionContextMenu({
   const openQuery = useWorkspaceStore((s) => s.openQuery);
   const openConsole = useWorkspaceStore((s) => s.openConsole);
   const openRedis = useWorkspaceStore((s) => s.openRedis);
+  const openMongo = useWorkspaceStore((s) => s.openMongo);
   const isRedis = String(conn.engine).toLowerCase() === "redis";
+  const isMongo = isMongoEngine(conn.engine);
+  const isNoSql = isNoSqlEngine(conn.engine);
 
   useEffect(() => {
     void listConnProfiles(conn.id).then(setProfiles).catch(() => setProfiles([]));
@@ -253,7 +257,7 @@ export function ConnectionContextMenu({
 
       <div className="dg-menu-sep" />
 
-      {!isRedis && (
+      {!isNoSql && (
         <button
           type="button"
           disabled={busy}
@@ -265,7 +269,7 @@ export function ConnectionContextMenu({
           新建数据库…
         </button>
       )}
-      {!isRedis && (
+      {!isNoSql && (
         <button
           type="button"
           disabled={busy}
@@ -296,6 +300,21 @@ export function ConnectionContextMenu({
           }}
         >
           打开 Redis 工作台
+        </button>
+      ) : isMongo ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            openConn(conn);
+            openMongo({
+              connection: conn,
+              database: conn.database?.trim() || null,
+            });
+            onClose();
+          }}
+        >
+          打开 MongoDB 工作台
         </button>
       ) : (
         <>

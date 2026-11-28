@@ -23,6 +23,7 @@ const defaultPort: Record<EngineType, number> = {
   postgres: 5432,
   sqlite: 0,
   redis: 6379,
+  mongodb: 27017,
 };
 
 /** CJK ideographs / compatibility — blocked on technical fields. */
@@ -47,7 +48,9 @@ function onNoChineseField(
 
 export function ConnectionForm({ initial, onCancel, onSaved, save }: Props) {
   const [engine, setEngine] = useState<EngineType>(
-    (initial?.engine as EngineType) || "mysql",
+    initial?.engine === "mongo"
+      ? "mongodb"
+      : (initial?.engine as EngineType) || "mysql",
   );
   const [name, setName] = useState(initial?.name ?? "");
   const [host, setHost] = useState(initial?.host ?? "");
@@ -156,7 +159,7 @@ export function ConnectionForm({ initial, onCancel, onSaved, save }: Props) {
   function assertNoChineseFields(): string | null {
     const checks: [string, string][] = [
       [engine === "sqlite" ? "文件路径" : "主机", host],
-      [engine === "redis" ? "DB 编号" : "数据库", database],
+      [engine === "redis" ? "DB 编号" : engine === "mongodb" ? "默认数据库" : "数据库", database],
       ["用户名", user],
       ["密码", password],
       ["SSH 主机", sshHost],
@@ -265,6 +268,7 @@ export function ConnectionForm({ initial, onCancel, onSaved, save }: Props) {
               <option value="postgres">PostgreSQL</option>
               <option value="sqlite">SQLite</option>
               <option value="redis">Redis</option>
+              <option value="mongodb">MongoDB</option>
             </select>
           </label>
 
@@ -298,11 +302,21 @@ export function ConnectionForm({ initial, onCancel, onSaved, save }: Props) {
                 />
               </label>
               <label>
-                {engine === "redis" ? "DB 编号（0–255）" : "数据库"}
+                {engine === "redis"
+                  ? "DB 编号（0–255）"
+                  : engine === "mongodb"
+                    ? "默认数据库（可选）"
+                    : "数据库"}
                 <input
                   value={database}
                   onChange={onNoChineseField(setDatabase)}
-                  placeholder={engine === "redis" ? "0" : undefined}
+                  placeholder={
+                    engine === "redis"
+                      ? "0"
+                      : engine === "mongodb"
+                        ? "可留空，连接后选择"
+                        : undefined
+                  }
                   spellCheck={false}
                 />
               </label>

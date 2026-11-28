@@ -9,6 +9,7 @@ import {
   useWorkspaceStore,
   type ToolbarAction,
 } from "../stores/workspaceStore";
+import { isNoSqlEngine } from "../features/connections/types";
 import { ToolbarIcon } from "./ToolbarIcons";
 
 type Item = {
@@ -129,9 +130,8 @@ export function TopToolbar() {
   const toggleTree = useUiStore((s) => s.toggleTree);
   const toggleInspector = useUiStore((s) => s.toggleInspector);
   const toggleBottom = useUiStore((s) => s.toggleBottom);
-  const isRedis =
-    String(activeConnection?.engine ?? "").toLowerCase() === "redis";
-  const items = isRedis
+  const isNoSql = isNoSqlEngine(activeConnection?.engine);
+  const items = isNoSql
     ? ITEMS.filter(
         (item) =>
           !["table", "view", "function", "query", "backup", "console"].includes(
