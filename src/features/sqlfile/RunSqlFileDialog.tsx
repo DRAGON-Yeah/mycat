@@ -62,6 +62,26 @@ function formatBytes(size: number) {
   return `${(size / 1024 / 1024).toFixed(2)} MB`;
 }
 
+/** WebView 未授权 Clipboard API 时的兜底复制。 */
+function legacyCopy(text: string): boolean {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "-1000px";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
+}
+
 export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) {
   const [tab, setTab] = useState<TabId>("general");
   const [filePath, setFilePath] = useState("");
@@ -74,6 +94,7 @@ export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) 
   const [running, setRunning] = useState(false);
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [errorsOnly, setErrorsOnly] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [progress, setProgress] = useState({
     total: 0,
     done: 0,
@@ -155,6 +176,26 @@ export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) 
     [logs],
   );
   const shownLogs = errorsOnly ? errorLogs : logs;
+
+  async function copyLogs() {
+    if (shownLogs.length === 0) return;
+    const text = shownLogs
+      .map((line) => `${line.time} ${line.text}`)
+      .join("\n");
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      ok = legacyCopy(text);
+    }
+    if (!ok) {
+      onMessage("复制失败：当前环境不允许访问剪贴板");
+      return;
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  }
 
   useEffect(() => {
     if (!errorsOnly) return;
@@ -505,6 +546,17 @@ export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) 
               )}
 
               <div className="sqlfile-log-tools">
+                <button
+                  type="button"
+                  className="sqlfile-log-copy"
+                  disabled={shownLogs.length === 0}
+                  title={
+                    errorsOnly ? "复制当前显示的错误日志" : "复制全部日志"
+                  }
+                  onClick={() => void copyLogs()}
+                >
+                  {copied ? "已复制" : "复制日志"}
+                </button>
                 <label className="modal-check">
                   <input
                     type="checkbox"
