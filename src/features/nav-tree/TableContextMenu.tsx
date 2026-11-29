@@ -297,7 +297,11 @@ export function TableContextMenu({
     <>
       <div
         className="dg-context-menu conn-context-menu"
-        style={{ left: target.x, top: target.y }}
+        style={{
+          left: target.x,
+          top: target.y,
+          display: dangerConfirm ? "none" : undefined,
+        }}
         role="menu"
         onClick={(e) => e.stopPropagation()}
         onContextMenu={(e) => e.preventDefault()}
@@ -925,6 +929,7 @@ export function TableContextMenu({
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !busy) {
               setDangerConfirm(null);
+              onClose();
             }
           }}
         >
@@ -991,7 +996,10 @@ export function TableContextMenu({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => setDangerConfirm(null)}
+                onClick={() => {
+                  setDangerConfirm(null);
+                  onClose();
+                }}
               >
                 取消
               </button>
@@ -1002,7 +1010,6 @@ export function TableContextMenu({
                 autoFocus
                 onClick={() => {
                   const op = dangerConfirm;
-                  setDangerConfirm(null);
                   if (op === "delete") {
                     void run(async () => {
                       const result = await dropTablesOrViews({

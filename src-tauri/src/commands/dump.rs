@@ -15,14 +15,30 @@ fn table_name_ok(name: &str) -> bool {
         && !name.contains("..")
 }
 
-fn sql_literal(v: &Value) -> String {
+fn sql_literal(engine: &str, v: &Value) -> String {
     match v {
         Value::Null => "NULL".into(),
         Value::Bool(b) => if *b { "TRUE" } else { "FALSE" }.into(),
         Value::Number(n) => n.to_string(),
-        Value::String(s) => format!("'{}'", s.replace('\'', "''")),
-        other => format!("'{}'", other.to_string().replace('\'', "''")),
+        Value::String(s) => string_literal(engine, s),
+        other => string_literal(engine, &other.to_string()),
     }
+}
+
+/// MySQL 默认开启反斜杠转义：直接写 `'C:\tmp'` 会被解释成 `\t`，
+/// JSON 里的 `\n` / `\"` / 末尾反斜杠还会破坏引号配对，导致导入时
+/// 语句被错误切分或 JSON 校验失败。用 utf8mb4 十六进制字面量可以
+/// 完全绕过转义与 SQL_MODE 差异；空串仍保留 `''`。
+///
+/// PostgreSQL / SQLite 的标准字符串不做反斜杠转义，只需单引号翻倍。
+fn string_literal(engine: &str, value: &str) -> String {
+    if engine == "mysql" {
+        if value.is_empty() {
+            return "''".into();
+        }
+        return format!("_utf8mb4 0x{}", hex::encode(value.as_bytes()));
+    }
+    format!("'{}'", value.replace('\'', "''"))
 }
 
 fn quote_ident(engine: &str, name: &str) -> String {
@@ -63,7 +79,11 @@ fn dump_inserts(engine: &str, table: &str, page: &RowsPage) -> String {
         let values_list = chunk
             .iter()
             .map(|row| {
-                let values = row.iter().map(sql_literal).collect::<Vec<_>>().join(", ");
+                let values = row
+                    .iter()
+                    .map(|value| sql_literal(engine, value))
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 format!("({values})")
             })
             .collect::<Vec<_>>()
@@ -194,5 +214,114 @@ mod tests {
         assert!(sql.contains("CREATE TABLE"));
         assert!(sql.contains("INSERT INTO"));
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn mysql_strings_use_hex_literal() {
+        let value = Value::String("Macintosh; \\'quote\nline".into());
+        let literal = sql_literal("mysql", &value);
+        assert!(literal.starts_with("_utf8mb4 0x"));
+        assert!(!literal.contains(';'));
+        assert!(!literal.contains('\n'));
+        assert!(!literal.contains('\''));
+        assert!(literal.contains(&hex::encode("Macintosh")));
+        assert_eq!(sql_literal("mysql", &Value::String(String::new())), "''");
+    }
+
+    #[test]
+    fn other_engines_quote_strings() {
+        assert_eq!(
+            sql_literal("postgres", &Value::String("a'b\\c".into())),
+            "'a''b\\c'"
+        );
+        assert_eq!(
+            sql_literal("sqlite", &Value::String("a'b".into())),
+            "'a''b'"
+        );
+    }
+
+    fn mysql_live_opts() -> Option<ConnectOpts> {
+        if std::env::var("MYCAT_MYSQL_TEST").ok().as_deref() != Some("1") {
+            return None;
+        }
+        Some(ConnectOpts {
+            engine: "mysql".into(),
+            host: Some(std::env::var("MYCAT_MYSQL_HOST").unwrap_or_else(|_| "127.0.0.1".into())),
+            port: Some(
+                std::env::var("MYCAT_MYSQL_PORT")
+                    .ok()
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or(3307),
+            ),
+            database: Some("demo".into()),
+            user: Some(std::env::var("MYCAT_MYSQL_USER").unwrap_or_else(|_| "navicat".into())),
+            password: Some(
+                std::env::var("MYCAT_MYSQL_PASSWORD").unwrap_or_else(|_| "navicat".into()),
+            ),
+            ssl_mode: Some("disable".into()),
+            ssl_trust: None,
+            ssh_enabled: None,
+            ssh_host: None,
+            ssh_port: None,
+            ssh_user: None,
+            ssh_password: None,
+        })
+    }
+
+    /// MySQL dump/import roundtrip: JSON escapes, backslash + quote, semicolon.
+    #[test]
+    fn mysql_dump_roundtrip_preserves_tricky_strings() {
+        use crate::adapters::mysql_adapter::MysqlSession;
+
+        let Some(opts) = mysql_live_opts() else {
+            return;
+        };
+        let session = MysqlSession::connect(&opts).expect("mysql connect");
+        let table = format!("mycat_dump_{}", uuid::Uuid::new_v4().simple());
+        let json_text = r#"{"a":"b\n","path":"C:\\tmp"}"#;
+        let text_value = r#"Mozilla/5.0 (Macintosh; Intel Mac OS X) \'quote"#;
+
+        session
+            .execute_sql(&format!(
+                "DROP TABLE IF EXISTS `{table}`"
+            ))
+            .expect("drop old");
+        session
+            .execute_sql(&format!(
+                "CREATE TABLE `{table}` (id INT PRIMARY KEY, j JSON, s TEXT)"
+            ))
+            .expect("create");
+        session
+            .execute_sql(&format!(
+                "INSERT INTO `{table}` (id, j, s) VALUES (1, _utf8mb4 0x{}, _utf8mb4 0x{})",
+                hex::encode(json_text),
+                hex::encode(text_value)
+            ))
+            .expect("insert fixture");
+
+        let structure = dump_structure(&session, "mysql", Some("demo"), &table).expect("ddl");
+        let data = export_all_pages(&session, Some("demo"), &table).expect("data");
+        let inserts = dump_inserts("mysql", &table, &data);
+        assert!(inserts.contains("_utf8mb4 0x"));
+        assert!(!inserts.contains(text_value));
+
+        session
+            .execute_sql(&format!("DROP TABLE `{table}`"))
+            .expect("drop source");
+        session.execute_sql(&structure).expect("recreate");
+        session.execute_sql(&inserts).expect("re-import dump");
+
+        let rows = session
+            .execute_sql(&format!(
+                "SELECT s, JSON_UNQUOTE(JSON_EXTRACT(j, '$.path')) FROM `{table}`"
+            ))
+            .expect("verify");
+        assert_eq!(rows.rows.len(), 1);
+        assert_eq!(rows.rows[0][0], Value::String(text_value.into()));
+        assert_eq!(rows.rows[0][1], Value::String(r"C:\tmp".into()));
+
+        session
+            .execute_sql(&format!("DROP TABLE `{table}`"))
+            .expect("cleanup");
     }
 }
