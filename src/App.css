@@ -6415,6 +6415,13 @@ tr.is-inserted {
   background: color-mix(in srgb, #cf222e 10%, transparent);
 }
 
+.sqlfile-log-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
 .sqlfile-log-list {
   flex: 1;
   min-height: 140px;

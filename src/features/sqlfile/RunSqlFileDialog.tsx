@@ -73,6 +73,7 @@ export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) 
   const [picking, setPicking] = useState(false);
   const [running, setRunning] = useState(false);
   const [logs, setLogs] = useState<LogLine[]>([]);
+  const [errorsOnly, setErrorsOnly] = useState(false);
   const [progress, setProgress] = useState({
     total: 0,
     done: 0,
@@ -123,6 +124,7 @@ export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) 
   }, [running]);
 
   useEffect(() => {
+    if (tab !== "log") return;
     const el = logListRef.current;
     if (!el) return;
     const sync = () => {
@@ -138,13 +140,30 @@ export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) 
       el.removeEventListener("scroll", sync);
       observer.disconnect();
     };
-  }, []);
+  }, [tab]);
 
   useEffect(() => {
+    if (tab !== "log") return;
     const el = logListRef.current;
     if (!el || !followTailRef.current) return;
     el.scrollTop = el.scrollHeight;
-  }, [logs]);
+    setLogView({ top: el.scrollTop, height: el.clientHeight });
+  }, [logs, tab]);
+
+  const errorLogs = useMemo(
+    () => logs.filter((line) => line.level === "error"),
+    [logs],
+  );
+  const shownLogs = errorsOnly ? errorLogs : logs;
+
+  useEffect(() => {
+    if (!errorsOnly) return;
+    const el = logListRef.current;
+    if (!el) return;
+    followTailRef.current = false;
+    el.scrollTop = 0;
+    setLogView({ top: 0, height: el.clientHeight });
+  }, [errorsOnly]);
 
   useEffect(
     () => () => {
@@ -229,6 +248,8 @@ export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) 
     setError("");
     setSummary(null);
     setLogs([]);
+    setErrorsOnly(false);
+    setLogView((view) => ({ top: 0, height: view.height }));
     setTab("log");
     setRunning(true);
     setProgress({
@@ -259,6 +280,10 @@ export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) 
         onProgress: pushProgress,
       });
       setSummary(result);
+      if (result.failed > 0) {
+        // 失败时直接切到错误日志，避免 1000+ 行成功日志把错误淹没。
+        setErrorsOnly(true);
+      }
       setProgress((p) => ({
         ...p,
         done: result.done + result.failed,
@@ -304,17 +329,17 @@ export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) 
       : 0;
   const elapsedLabel = `${(progress.elapsedMs / 1000).toFixed(2)}s`;
 
-  const logStart = Math.max(
-    0,
-    Math.floor(logView.top / LOG_ROW_HEIGHT) - LOG_OVERSCAN,
+  const logStart = Math.min(
+    Math.max(0, shownLogs.length - 1),
+    Math.max(0, Math.floor(logView.top / LOG_ROW_HEIGHT) - LOG_OVERSCAN),
   );
   const logEnd = Math.min(
-    logs.length,
+    shownLogs.length,
     logStart +
       Math.ceil((logView.height || 320) / LOG_ROW_HEIGHT) +
       LOG_OVERSCAN * 2,
   );
-  const visibleLogs = logs.slice(logStart, logEnd);
+  const visibleLogs = shownLogs.slice(logStart, logEnd);
 
   return (
     <div
@@ -479,13 +504,30 @@ export function RunSqlFileDialog({ conn, database, onClose, onMessage }: Props) 
                 </p>
               )}
 
+              <div className="sqlfile-log-tools">
+                <label className="modal-check">
+                  <input
+                    type="checkbox"
+                    checked={errorsOnly}
+                    disabled={logs.length === 0}
+                    onChange={(e) => setErrorsOnly(e.target.checked)}
+                  />
+                  <span>
+                    仅显示错误
+                    {errorLogs.length > 0 ? `（${errorLogs.length}）` : ""}
+                  </span>
+                </label>
+              </div>
+
               <div className="sqlfile-log-list" ref={logListRef}>
-                {logs.length === 0 ? (
-                  <p className="pane-placeholder">尚未开始执行</p>
+                {shownLogs.length === 0 ? (
+                  <p className="pane-placeholder">
+                    {logs.length === 0 ? "尚未开始执行" : "没有错误日志"}
+                  </p>
                 ) : (
                   <div
                     className="sqlfile-log-virtual"
-                    style={{ height: logs.length * LOG_ROW_HEIGHT }}
+                    style={{ height: shownLogs.length * LOG_ROW_HEIGHT }}
                   >
                     {visibleLogs.map((line, offset) => (
                       <div
